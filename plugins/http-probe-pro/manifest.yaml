@@ -1,0 +1,61 @@
+id: http-probe-pro
+name: HTTP/API 深度拨测
+version: 0.1.0
+description: 支持自定义请求头、请求体、状态码、正文关键字及最大耗时阈值断言的轻量 API 拨测插件
+runtime: binary
+arch: linux/amd64
+entrypoint: http-probe-pro
+author: TinyCron Official
+license: MIT
+source_url: https://github.com/xinjay/tinycron-plugins/tree/main/plugins/http-probe-pro
+default_timeout_sec: 30
+max_recommended_mem_mb: 16
+
+params:
+  - key: url
+    label: 目标 URL
+    type: string
+    required: true
+    description: 完整 HTTP/HTTPS 探测地址
+  - key: method
+    label: 请求方法
+    type: select
+    required: false
+    default: GET
+    options:
+      - GET
+      - POST
+      - HEAD
+      - PUT
+  - key: headers_json
+    label: 自定义请求头 (JSON)
+    type: textarea
+    required: false
+    description: 可选 JSON 对象，例如 {"Accept":"application/json"}
+  - key: body
+    label: 请求体
+    type: textarea
+    required: false
+    description: POST/PUT 时可选发送的正文内容
+  - key: expect_status
+    label: 预期状态码
+    type: int
+    required: false
+    default: 200
+  - key: expect_contains
+    label: 响应正文必须包含
+    type: string
+    required: false
+    description: 留空则不校验正文关键字（最多读取前 512KB）
+  - key: max_latency_ms
+    label: 最大耗时阈值（毫秒）
+    type: int
+    required: false
+    default: 0
+    description: 大于 0 时，响应耗时超过此值将判定失败
+
+secrets:
+  - key: auth_header
+    label: Authorization 请求头
+    required: false
+    description: 可选认证凭据，例如 Bearer xxx（通过 stdin 加密通道注入）

@@ -1,0 +1,35 @@
+id: ssl-cert-watch
+name: SSL 证书到期巡检
+version: 0.1.0
+description: 批量探测 HTTPS/TLS 站点证书剩余有效期与证书链有效性，临近过期时失败告警
+runtime: binary
+arch: linux/amd64
+entrypoint: ssl-cert-watch
+author: TinyCron Official
+license: MIT
+source_url: https://github.com/xinjay/tinycron-plugins/tree/main/plugins/ssl-cert-watch
+default_timeout_sec: 30
+max_recommended_mem_mb: 16
+
+params:
+  - key: targets
+    label: 检测目标列表
+    type: textarea
+    required: true
+    description: 每行或英文逗号分隔一个域名或 host:port（默认 443 端口），例如 cron.micoolgames.com
+  - key: warn_days
+    label: 告警阈值（天）
+    type: int
+    required: false
+    default: 14
+    description: 证书剩余有效天数低于此阈值时判定为失败并触发通知
+  - key: timeout_sec
+    label: 单目标超时（秒）
+    type: int
+    required: false
+    default: 8
+  - key: verify_chain
+    label: 校验 TLS 证书链
+    type: bool
+    required: false
+    default: true

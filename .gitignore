@@ -1,0 +1,5 @@
+dist/
+*.tar.gz
+*.key
+go.work
+go.work.sum

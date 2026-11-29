@@ -1,0 +1,60 @@
+id: cf-ddns
+name: Cloudflare 动态 DNS 同步
+version: 0.1.0
+description: 自动探测当前公网 IP，若与本地缓存或 Cloudflare 解析不一致则原子更新 A/AAAA 记录
+runtime: binary
+arch: linux/amd64
+entrypoint: cf-ddns
+author: TinyCron Official
+license: MIT
+source_url: https://github.com/xinjay/tinycron-plugins/tree/main/plugins/cf-ddns
+default_timeout_sec: 30
+max_recommended_mem_mb: 16
+
+params:
+  - key: zone_id
+    label: Cloudflare Zone ID
+    type: string
+    required: true
+    description: 域名概览页右侧可查到的 Zone ID
+  - key: record_name
+    label: 解析域名
+    type: string
+    required: true
+    description: 完整域名，例如 home.example.com
+  - key: record_type
+    label: 记录类型
+    type: select
+    required: false
+    default: A
+    options:
+      - A
+      - AAAA
+  - key: ip_echo_url
+    label: 公网 IP 探测接口
+    type: string
+    required: false
+    default: https://api.ipify.org
+    description: 返回纯文本 IP 或 JSON({"ip":"..."}) 的公网地址探测服务
+  - key: ttl
+    label: TTL 秒数
+    type: int
+    required: false
+    default: 120
+    description: 设为 1 表示 Auto TTL
+  - key: proxied
+    label: 开启 Cloudflare 橙云代理
+    type: bool
+    required: false
+    default: false
+  - key: force_update
+    label: 忽略缓存强制校验更新
+    type: bool
+    required: false
+    default: false
+
+secrets:
+  - key: api_token
+    label: Cloudflare API Token
+    required: true
+    description: 仅需具备对应域名的 Zone:DNS:Edit 权限（通过 stdin 加密通道注入）

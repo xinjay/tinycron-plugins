@@ -1,0 +1,66 @@
+name: Verify & Release Official Plugins
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+jobs:
+  test-plugins:
+    name: Vet & Test All Plugins
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+      - name: Run go vet and go test for every plugin
+        run: |
+          set -euo pipefail
+          for dir in plugins/*; do
+            if [ -f "$dir/go.mod" ]; then
+              echo "==> Testing $dir"
+              (cd "$dir" && go vet ./... && go test -count=1 ./...)
+            fi
+          done
+          (cd tools/build-registry && go vet ./...)
+
+  release-registry:
+    name: Cross-Compile, Sign & Publish Registry
+    needs: test-plugins
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+      - name: Build multi-arch packages and sign index.json
+        env:
+          REGISTRY_SIGNING_KEY: ${{ secrets.REGISTRY_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${REGISTRY_SIGNING_KEY}" ]; then
+            echo "::error::缺少 REGISTRY_SIGNING_KEY Secret，请先配置 Ed25519 私钥"
+            exit 1
+          fi
+          TAG="${GITHUB_REF_NAME}"
+          BASE_URL="https://github.com/${{ github.repository }}/releases/download/${TAG}"
+          (cd tools/build-registry && go run . \
+            -plugins ../../plugins \
+            -out ../../dist \
+            -base-url "${BASE_URL}")
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.tar.gz
+            dist/index.json
+            dist/index.json.sig
+          generate_release_notes: true
