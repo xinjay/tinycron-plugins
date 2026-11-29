@@ -1,6 +1,6 @@
 id: ssl-cert-watch
 name: SSL 证书到期巡检
-version: 0.1.0
+version: 0.1.1
 description: 批量探测 HTTPS/TLS 站点证书剩余有效期与证书链有效性，临近过期时失败告警
 runtime: binary
 arch: linux/amd64

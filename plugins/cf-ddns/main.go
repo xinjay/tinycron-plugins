@@ -31,9 +31,17 @@ func main() {
 func runDDNS(ctx context.Context, in *sdk.Input, log *sdk.Logger, cfBaseURL string, client *http.Client) error {
 	zoneID := strings.TrimSpace(in.GetString("zone_id", ""))
 	recordName := strings.TrimSpace(in.GetString("record_name", ""))
-	recordType := strings.TrimSpace(in.GetString("record_type", "A"))
+	recordType := strings.ToUpper(strings.TrimSpace(in.GetString("record_type", "A")))
 	ipEchoURL := strings.TrimSpace(in.GetString("ip_echo_url", "https://api.ipify.org"))
+	if recordType == "AAAA" && (ipEchoURL == "" || ipEchoURL == "https://api.ipify.org") {
+		ipEchoURL = "https://api6.ipify.org"
+	} else if ipEchoURL == "" {
+		ipEchoURL = "https://api.ipify.org"
+	}
 	ttl := in.GetInt("ttl", 120)
+	if ttl <= 0 {
+		ttl = 1
+	}
 	proxied := in.GetBool("proxied", false)
 	force := in.GetBool("force_update", false)
 	apiToken := strings.TrimSpace(in.GetSecret("api_token", ""))
@@ -140,6 +148,10 @@ func findDNSRecord(ctx context.Context, client *http.Client, baseURL, zoneID, re
 	}
 	defer resp.Body.Close()
 
+	rawBody, readErr := io.ReadAll(io.LimitReader(resp.Body, 512*1024))
+	if readErr != nil {
+		return "", "", fmt.Errorf("读取 Cloudflare 响应失败 (HTTP %d): %w", resp.StatusCode, readErr)
+	}
 	var body struct {
 		Success bool `json:"success"`
 		Result  []struct {
@@ -148,8 +160,12 @@ func findDNSRecord(ctx context.Context, client *http.Client, baseURL, zoneID, re
 		} `json:"result"`
 		Errors []any `json:"errors"`
 	}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 512*1024)).Decode(&body); err != nil {
-		return "", "", fmt.Errorf("解析 Cloudflare 响应失败: %w", err)
+	if err := json.Unmarshal(rawBody, &body); err != nil {
+		snippet := strings.TrimSpace(string(rawBody))
+		if len(snippet) > 160 {
+			snippet = snippet[:160]
+		}
+		return "", "", fmt.Errorf("解析 Cloudflare 响应失败 (HTTP %d): %w (%s)", resp.StatusCode, err, snippet)
 	}
 	if resp.StatusCode >= 300 || !body.Success {
 		return "", "", fmt.Errorf("查询 Cloudflare DNS 失败 (HTTP %d): %v", resp.StatusCode, body.Errors)
@@ -187,11 +203,18 @@ func upsertDNSRecord(ctx context.Context, client *http.Client, baseURL, zoneID, 
 	}
 	defer resp.Body.Close()
 
+	rawBody, _ := io.ReadAll(io.LimitReader(resp.Body, 256*1024))
 	var body struct {
 		Success bool  `json:"success"`
 		Errors  []any `json:"errors"`
 	}
-	_ = json.NewDecoder(io.LimitReader(resp.Body, 256*1024)).Decode(&body)
+	if err := json.Unmarshal(rawBody, &body); err != nil {
+		snippet := strings.TrimSpace(string(rawBody))
+		if len(snippet) > 160 {
+			snippet = snippet[:160]
+		}
+		return fmt.Errorf("更新 Cloudflare DNS 返回非 JSON (HTTP %d): %s", resp.StatusCode, snippet)
+	}
 	if resp.StatusCode >= 300 || !body.Success {
 		return fmt.Errorf("更新 Cloudflare DNS 失败 (HTTP %d): %v", resp.StatusCode, body.Errors)
 	}

@@ -72,4 +72,29 @@ func TestCFDDNSUpdateAndSkipCache(t *testing.T) {
 	if patchCalls != 1 {
 		t.Fatalf("expected zero extra patch calls when cached, got %d", patchCalls)
 	}
+
+	// 验证 Cloudflare 非 JSON 响应错误能保留 HTTP 状态码
+	htmlTS := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/ip" {
+			_, _ = w.Write([]byte("203.0.113.99"))
+			return
+		}
+		w.WriteHeader(http.StatusBadGateway)
+		_, _ = w.Write([]byte("<html>502 Bad Gateway</html>"))
+	}))
+	defer htmlTS.Close()
+	errIn := &sdk.Input{
+		Config: map[string]any{
+			"zone_id":      "z123",
+			"record_name":  "home.example.com",
+			"record_type":  "A",
+			"ip_echo_url":  htmlTS.URL + "/ip",
+			"force_update": true,
+		},
+		Secrets: map[string]any{"api_token": "cf-secret-token"},
+	}
+	err = runDDNS(context.Background(), errIn, log, htmlTS.URL, htmlTS.Client())
+	if err == nil || !bytes.Contains([]byte(err.Error()), []byte("HTTP 502")) {
+		t.Fatalf("expected HTTP 502 status in error, got %v", err)
+	}
 }

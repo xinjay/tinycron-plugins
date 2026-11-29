@@ -1,6 +1,6 @@
 id: cf-ddns
 name: Cloudflare 动态 DNS 同步
-version: 0.1.0
+version: 0.1.1
 description: 自动探测当前公网 IP，若与本地缓存或 Cloudflare 解析不一致则原子更新 A/AAAA 记录
 runtime: binary
 arch: linux/amd64
@@ -35,7 +35,7 @@ params:
     type: string
     required: false
     default: https://api.ipify.org
-    description: 返回纯文本 IP 或 JSON({"ip":"..."}) 的公网地址探测服务
+    description: 返回纯文本 IP 或 JSON({"ip":"..."})；AAAA 类型若保持默认将自动改用 api6.ipify.org
   - key: ttl
     label: TTL 秒数
     type: int
