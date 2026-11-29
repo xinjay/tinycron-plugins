@@ -1,0 +1,79 @@
+id: s3-backup
+name: S3 / R2 加密备份与轮转
+version: 0.1.0
+description: 低内存流式打包指定目录（可选 AES-256-GCM 端到端加密），上传至 Cloudflare R2 / S3 / MinIO 并按份数轮转清理旧备份
+runtime: binary
+arch: linux/amd64
+entrypoint: s3-backup
+author: TinyCron Official
+license: MIT
+source_url: https://github.com/xinjay/tinycron-plugins/tree/main/plugins/s3-backup
+min_tinycron_version: "0.1.0"
+default_timeout_sec: 180
+max_recommended_mem_mb: 32
+
+params:
+  - key: endpoint
+    label: S3 / R2 Endpoint 地址
+    type: string
+    required: true
+    description: 完整 HTTPS 地址，例如 https://<account_id>.r2.cloudflarestorage.com 或 https://s3.us-east-1.amazonaws.com
+  - key: region
+    label: Region 区域
+    type: string
+    required: false
+    default: auto
+    description: Cloudflare R2 填 auto，AWS S3 填对应区域如 us-east-1
+  - key: bucket
+    label: Bucket 名称
+    type: string
+    required: true
+  - key: prefix
+    label: 对象路径前缀
+    type: string
+    required: false
+    default: tinycron-backups/
+    description: 上传到存储桶内的目录前缀（自动按该前缀下 backup-* 文件轮转清理）
+  - key: use_path_style
+    label: 使用 Path-Style URL
+    type: bool
+    required: false
+    default: true
+    description: Cloudflare R2 与 MinIO 建议开启（true）
+  - key: source_paths
+    label: 待备份路径列表
+    type: textarea
+    required: true
+    description: 每行或英文逗号分隔一个目录/文件路径（须在低权限 tinycron 用户可读范围内，如 /opt/tinycron/data）
+  - key: exclude_patterns
+    label: 排除文件规则
+    type: textarea
+    required: false
+    default: "logs/*\n*.tmp\n.bak-*"
+    description: 每行或逗号分隔的通配符（匹配文件名或相对路径），例如 logs/*、master.key
+  - key: keep_last
+    label: 保留最近备份份数
+    type: int
+    required: false
+    default: 7
+    description: 每次上传后自动清理超出此数量的旧 backup-* 备份文件（设为 0 则不自动清理）
+  - key: max_archive_mb
+    label: 单次归档体积上限（MB）
+    type: int
+    required: false
+    default: 100
+    description: 防 512MB VPS 磁盘与流量失控的熔断上限
+
+secrets:
+  - key: access_key_id
+    label: Access Key ID
+    required: true
+    description: 对象存储访问凭据 ID（仅需目标桶读写删权限，经 stdin 注入）
+  - key: secret_access_key
+    label: Secret Access Key
+    required: true
+    description: 对象存储访问密钥（经 stdin 注入）
+  - key: encrypt_passphrase
+    label: 归档加密口令（强烈推荐）
+    required: false
+    description: 填写后上传前自动进行 AES-256-GCM 流式加密（.tar.gz.enc），防止对象存储泄漏 Secrets
